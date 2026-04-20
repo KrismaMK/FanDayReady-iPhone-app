@@ -1,0 +1,300 @@
+import SwiftUI
+
+// 1. DATA MODELS
+struct ChecklistItem: Identifiable, Codable {
+    var id = UUID()
+    var title: String
+    var isCompleted: Bool = false
+}
+
+struct ChecklistGroup: Identifiable {
+    let id = UUID()
+    var title: String
+    var items: [ChecklistItem] = []
+    var isCompleted: Bool = false
+}
+
+// 2. MAIN CONTROLLER
+struct ContentView: View {
+    @State private var isLoggedIn = false
+    @State private var selectedTab = 0
+    
+    var body: some View {
+        if isLoggedIn {
+            TabView(selection: $selectedTab) {
+                DashboardView(selectedTab: $selectedTab)
+                    .tabItem { Label("Home", systemImage: "house.fill") }.tag(0)
+                
+                ChecklistPageView(selectedTab: $selectedTab)
+                    .tabItem { Label("Lists", systemImage: "list.bullet.clipboard") }.tag(1)
+                
+                TicketView(selectedTab: $selectedTab)
+                    .tabItem { Label("Tickets", systemImage: "ticket.fill") }.tag(2)
+                
+                ProfileView(isLoggedIn: $isLoggedIn, selectedTab: $selectedTab)
+                    .tabItem { Label("Profile", systemImage: "person.circle") }.tag(3)
+                
+                StadiumMapView(selectedTab: $selectedTab)
+                    .tabItem { Label("Map", systemImage: "map.fill") }.tag(4)
+            }
+            .accentColor(.yellow)
+        } else {
+            LoginView(isLoggedIn: $isLoggedIn)
+        }
+    }
+}
+
+// 3. LOGIN VIEW
+struct LoginView: View {
+    @Binding var isLoggedIn: Bool
+    var body: some View {
+        ZStack {
+            Color(red: 0.05, green: 0.1, blue: 0.3).ignoresSafeArea()
+            VStack {
+                Spacer()
+                Image("Applogo").resizable().scaledToFit().frame(height: 220)
+                Spacer()
+                VStack(spacing: 45) {
+                    Text("Ready").font(.system(size: 55, weight: .black)).italic().foregroundColor(.red)
+                    Text("Set").font(.system(size: 55, weight: .black)).italic().foregroundColor(.yellow)
+                    Text("Go!").font(.system(size: 55, weight: .black)).italic().foregroundColor(.green)
+                }
+                Spacer()
+                Button(action: { isLoggedIn = true }) {
+                    Text("Log In").font(.title3.bold()).frame(maxWidth: .infinity).padding(.vertical, 20)
+                        .background(Color.yellow).foregroundColor(.black).cornerRadius(15)
+                }.padding(.horizontal, 30).padding(.bottom, 40)
+            }
+        }
+    }
+}
+
+// 4. DASHBOARD
+struct DashboardView: View {
+    @Binding var selectedTab: Int
+    var body: some View {
+        ZStack {
+            Color(red: 0.05, green: 0.1, blue: 0.3).ignoresSafeArea()
+            ScrollView {
+                VStack(spacing: 25) {
+                    Image("Applogo").resizable().scaledToFit().frame(height: 70)
+                    VStack(spacing: 15) {
+                        Image("fifaball").resizable().scaledToFill().frame(width: 120, height: 120)
+                            .clipShape(Circle()).overlay(Circle().stroke(Color.yellow, lineWidth: 4))
+                        Text("Welcome Player_001!").font(.title2.bold()).foregroundColor(.white)
+                    }
+                    VStack(spacing: 15) {
+                        DashboardButton(title: "View Tickets", icon: "ticket.fill", color: .blue) { selectedTab = 2 }
+                        DashboardButton(title: "View / Create Lists", icon: "list.bullet.clipboard", color: .green) { selectedTab = 1 }
+                        DashboardButton(title: "View Profile", icon: "person.circle.fill", color: .orange) { selectedTab = 3 }
+                        DashboardButton(title: "Stadium Map", icon: "map.fill", color: .red) { selectedTab = 4 }
+                    }.padding(.horizontal)
+                }.padding(.vertical)
+            }
+        }
+    }
+}
+
+// 5. LISTS MAIN PAGE
+struct ChecklistPageView: View {
+    @Binding var selectedTab: Int
+    @State private var groups: [ChecklistGroup] = [
+        ChecklistGroup(title: "Match Essentials", items: [ChecklistItem(title: "Home Jersey")])
+    ]
+    @State private var showingAddGroup = false
+    @State private var newGroupTitle = ""
+
+    var body: some View {
+        NavigationView {
+            ZStack {
+                Color(red: 0.05, green: 0.1, blue: 0.3).ignoresSafeArea()
+                VStack {
+                    HStack {
+                        Button(action: { selectedTab = 0 }) {
+                            Image(systemName: "chevron.left").foregroundColor(.yellow).font(.title2)
+                        }
+                        Text("LISTS").font(.system(size: 30, weight: .black)).foregroundColor(.white).padding(.leading, 10)
+                        Spacer()
+                        Button(action: { showingAddGroup = true }) {
+                            Image(systemName: "plus.app.fill").font(.title).foregroundColor(.yellow)
+                        }
+                    }.padding()
+                    List {
+                        Section(header: Text("Current Lists").foregroundColor(.yellow)) {
+                            ForEach(groups.indices, id: \.self) { index in
+                                NavigationLink(destination: ListDetailView(group: $groups[index])) {
+                                    HStack {
+                                        Text(groups[index].title).foregroundColor(.white)
+                                        Spacer()
+                                        Text("\(groups[index].items.count) items").font(.caption).foregroundColor(.gray)
+                                    }
+                                }.listRowBackground(Color.white.opacity(0.1))
+                            }
+                        }
+                    }.scrollContentBackground(.hidden)
+                }
+            }.navigationBarHidden(true)
+        }
+        .sheet(isPresented: $showingAddGroup) {
+            VStack(spacing: 20) {
+                Text("New Category").font(.headline)
+                TextField("Name...", text: $newGroupTitle).textFieldStyle(.roundedBorder).padding()
+                Button("Create") {
+                    if !newGroupTitle.isEmpty { groups.append(ChecklistGroup(title: newGroupTitle)); newGroupTitle = ""; showingAddGroup = false }
+                }.buttonStyle(.borderedProminent).tint(.yellow)
+            }.padding()
+        }
+    }
+}
+
+// 6. LIST DETAIL VIEW
+struct ListDetailView: View {
+    @Binding var group: ChecklistGroup
+    @State private var newItemName = ""
+    @Environment(\.presentationMode) var presentationMode
+
+    var body: some View {
+        ZStack {
+            Color(red: 0.05, green: 0.1, blue: 0.3).ignoresSafeArea()
+            VStack {
+                HStack {
+                    TextField("Add item...", text: $newItemName).padding(12).background(Color.white).cornerRadius(8)
+                    Button(action: { if !newItemName.isEmpty { group.items.append(ChecklistItem(title: newItemName)); newItemName = "" } }) {
+                        Image(systemName: "plus.circle.fill").font(.title).foregroundColor(.yellow)
+                    }
+                }.padding()
+                List {
+                    ForEach(group.items.indices, id: \.self) { index in
+                        HStack {
+                            Text(group.items[index].title).foregroundColor(group.items[index].isCompleted ? .gray : .white).strikethrough(group.items[index].isCompleted)
+                            Spacer()
+                            Button(action: { group.items[index].isCompleted.toggle() }) {
+                                Image(systemName: group.items[index].isCompleted ? "checkmark.circle.fill" : "circle").foregroundColor(group.items[index].isCompleted ? .green : .yellow)
+                            }
+                        }.listRowBackground(Color.white.opacity(0.1))
+                    }
+                }.scrollContentBackground(.hidden)
+            }
+        }
+        .navigationTitle(group.title)
+        .navigationBarBackButtonHidden(true)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarLeading) {
+                Button(action: { presentationMode.wrappedValue.dismiss() }) {
+                    HStack { Image(systemName: "chevron.left"); Text("Back") }.foregroundColor(.yellow)
+                }
+            }
+        }
+    }
+}
+
+// 7. PROFILE PAGE
+struct ProfileView: View {
+    @Binding var isLoggedIn: Bool
+    @Binding var selectedTab: Int
+    
+    var body: some View {
+        ZStack {
+            Color(red: 0.05, green: 0.1, blue: 0.3).ignoresSafeArea()
+            VStack {
+                HStack {
+                    Button(action: { selectedTab = 0 }) {
+                        Image(systemName: "chevron.left").foregroundColor(.yellow).font(.title2)
+                        Text("Home").foregroundColor(.yellow)
+                    }.padding()
+                    Spacer()
+                }
+                ScrollView {
+                    VStack(spacing: 25) {
+                        Image("fifaball").resizable().scaledToFill().frame(width: 140, height: 140)
+                            .clipShape(Circle()).overlay(Circle().stroke(Color.yellow, lineWidth: 4))
+                        Text("Player_0001").font(.title.bold()).foregroundColor(.white)
+                        
+                        VStack(alignment: .leading, spacing: 15) {
+                            Text("USER DETAILS").font(.caption).foregroundColor(.yellow).padding(.leading, 5)
+                            VStack(spacing: 0) {
+                                ProfileDetailRow(label: "Email", value: "player001@stadium.com")
+                                Divider().background(Color.white.opacity(0.2))
+                                ProfileDetailRow(label: "Member ID", value: "#88294-XP")
+                            }.background(Color.white.opacity(0.1)).cornerRadius(12)
+                        }.padding(.horizontal)
+                        
+                        Button("Log Out") { isLoggedIn = false }
+                            .buttonStyle(.borderedProminent).tint(.red).padding(.top, 20)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// 8. TICKETS PAGE
+struct TicketView: View {
+    @Binding var selectedTab: Int
+    var body: some View {
+        ZStack {
+            Color(red: 0.05, green: 0.1, blue: 0.3).ignoresSafeArea()
+            VStack {
+                HStack {
+                    Button(action: { selectedTab = 0 }) {
+                        Image(systemName: "chevron.left").foregroundColor(.yellow).font(.title2)
+                        Text("Home").foregroundColor(.yellow)
+                    }.padding()
+                    Spacer()
+                }
+                Text("MY TICKET").font(.system(size: 35, weight: .black)).foregroundColor(.white)
+                VStack(spacing: 0) {
+                    VStack(spacing: 10) {
+                        Text("FINAL MATCH 2026").font(.headline).foregroundColor(.black)
+                        Text("SEC 104 | ROW 12").font(.subheadline).foregroundColor(.gray)
+                    }.frame(maxWidth: .infinity).padding(.vertical, 20).background(Color.white)
+                    Image(systemName: "qrcode").resizable().frame(width: 180, height: 180).padding(40).background(Color.white)
+                    Text("SCAN AT GATE A").font(.caption.bold()).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 15).background(Color.black)
+                }.cornerRadius(20).padding(.horizontal, 30); Spacer()
+            }
+        }
+    }
+}
+
+// 9. STADIUM MAP
+struct StadiumMapView: View {
+    @Binding var selectedTab: Int
+    var body: some View {
+        ZStack {
+            Color(red: 0.05, green: 0.1, blue: 0.3).ignoresSafeArea()
+            VStack {
+                HStack {
+                    Button(action: { selectedTab = 0 }) {
+                        Image(systemName: "chevron.left").foregroundColor(.yellow).font(.title2)
+                        Text("Home").foregroundColor(.yellow)
+                    }.padding()
+                    Spacer()
+                }
+                Text("STADIUM MAP").font(.system(size: 35, weight: .black)).foregroundColor(.white)
+                Spacer()
+                Image(systemName: "map.fill").resizable().scaledToFit().frame(width: 250).foregroundColor(.yellow)
+                Spacer()
+            }
+        }
+    }
+}
+
+// 10. HELPERS
+struct ProfileDetailRow: View {
+    let label: String; let value: String
+    var body: some View {
+        HStack { Text(label).foregroundColor(.gray); Spacer(); Text(value).foregroundColor(.white).bold() }.padding()
+    }
+}
+
+struct DashboardButton: View {
+    let title: String; let icon: String; let color: Color; let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack { Image(systemName: icon); Text(title); Spacer(); Image(systemName: "chevron.right") }
+            .padding().background(Color.white.opacity(0.1)).foregroundColor(.white).cornerRadius(12)
+        }
+    }
+}
+
+#Preview { ContentView() }
