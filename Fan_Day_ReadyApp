@@ -1,0 +1,10 @@
+import SwiftUI
+
+@main
+struct Fan_Day_ReadyApp: App {
+    var body: some Scene {
+        WindowGroup {
+            ContentView() // This must match the name in your main file
+        }
+    }
+}
